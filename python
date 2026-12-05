@@ -1,0 +1,41 @@
+import hashlib
+import struct
+
+def bits_to_target(bits_hex: str) -> int:
+    bits = int(bits_hex, 16)
+    exponent = bits >> 24
+    coefficient = bits & 0xffffff
+    return coefficient * (256 ** (exponent - 3))
+
+def verify_block_pow(header_hex: str) -> dict:
+    header_bytes = bytes.fromhex(header_hex)
+    if len(header_bytes) != 80:
+        raise ValueError("Block header must be exactly 80 bytes.")
+
+    # Double SHA-256 and reverse byte order for standard display
+    hash_1 = hashlib.sha256(header_bytes).digest()
+    block_hash_bytes = hashlib.sha256(hash_1).digest()[::-1]
+    block_hash_int = int.from_bytes(block_hash_bytes, byteorder="big")
+
+    # Extract 'bits' (bytes 72 to 76 in little-endian)
+    bits_le = header_bytes[72:76]
+    bits_hex = bits_le[::-1].hex()
+    target = bits_to_target(bits_hex)
+
+    return {
+        "block_hash": block_hash_bytes.hex(),
+        "target": f"{target:064x}",
+        "valid_pow": block_hash_int < target
+    }
+
+# Example: Bitcoin Genesis Block (Block 0) 80-byte header
+genesis_header = (
+    "01000000"
+    "0000000000000000000000000000000000000000000000000000000000000000"
+    "3ba3edfd7a7b12b27ac72c3e67768f617fc81bc3888a51323a9fb8aa4b1e5e4a"
+    "29ab5f49"
+    "ffff001d"
+    "1dac2b7c"
+)
+
+print(verify_block_pow(genesis_header))
